@@ -69,16 +69,37 @@ function followingMismatch(text: string, en: string): boolean {
   const firstPerson = /నన్ను|मेरा पीछा|माझा पाठलाग|मलाई पछ्य|माझ्या मागे|என்னை|મારો પીછો|আমার পিছু|میرا پیچھا/u.test(source);
   const wrongTarget = /\b(?:follow|chase|pursue|stalk|trail)\w*\s+(?:us|her|him|them|girls?|women|boys?)\b/i.test(en);
   const badLabel = /\b(?:thugs?|gangs?|goons?|criminals?|slums?|touch(?:ed|ing)?|nothing bad|molest\w*|assault\w*)\b/i;
+  if (/tung inba/iu.test(source) && /sleep|insomnia/i.test(en)) return true;
   return (generic && badLabel.test(en)) || (firstPerson && wrongTarget) ||
     (nearStop && (!/\b(?:near(?:by)?|around|at|beside|close to|by|next to|vicinity of|in front of)\s+(?:(?:the|a|this) )?bus\s*(?:stop|stand|station)\b/i.test(en)
       || !/\b(?:follow\w*|pursu\w*|stalk\w*|chas\w*|trail\w*)\b/i.test(en))) ||
     (lighting && !/light|lamp/i.test(en));
 }
 
+// Translate unambiguous Telugu first-person clauses without guessing a
+// missing subject, time or request. Reject any unconsumed words or negation.
+function explicitTeluguFollowing(text: string): string | null {
+  const normalized = text.normalize('NFC').replace(/\s+/gu, ' ').trim();
+  if (/[?!]/u.test(normalized)) return null;
+  const [report, request, extra] = normalized.split(/[.।]+/u).map(s => s.trim()).filter(Boolean);
+  if (!report || extra || (request && !/^(?:దయచేసి )?(?:అక్కడ )?(?:వీధి దీపాలు|వీధి లైట్లు|స్ట్రీట్ లైట్లు) (?:ఏర్పాటు చేయండి|వేయండి|పెట్టండి)$/u.test(request))) return null;
+  const parsed = /^(?:(ప్రతి సాయంత్రం|ప్రతి ఉదయం|ప్రతి రాత్రి|రాత్రి) )?(బస్ స్టాప్|బస్సు స్టాప్|బస్ స్టాండ్|స్కూల్|పాఠశాల|రైల్వే స్టేషన్) (?:దగ్గర|సమీపంలో) (ప్రజలు|కొందరు|కొంతమంది) నన్ను (?:వెంబడిస్తుండటం|వెంబడించడం|అనుసరించడం) వల్ల నాకు (?:భద్రంగా లేదనిపిస్తుంది|సురక్షితంగా అనిపించడం లేదు|భయం వేస్తోంది)$/u.exec(report);
+  if (!parsed) return null;
+  const [, time, place, subject] = parsed;
+  const when: Record<string, string> = { 'ప్రతి సాయంత్రం': ' every evening', 'ప్రతి ఉదయం': ' every morning', 'ప్రతి రాత్రి': ' every night', 'రాత్రి': ' at night' };
+  const landmark = place === 'రైల్వే స్టేషన్' ? 'railway station' : /స్కూల్|పాఠశాల/u.test(place) ? 'school' : place === 'బస్ స్టాండ్' ? 'bus stand' : 'bus stop';
+  const feeling = report.endsWith('భయం వేస్తోంది') ? 'I feel afraid' : 'I feel unsafe';
+  const actor = subject === 'ప్రజలు' ? 'people' : 'some people';
+  return feeling + ' because ' + actor + ' follow me near the ' + landmark + (when[time] || '') + '.' +
+    (request ? ' Please install streetlights there.' : '');
+}
+
 // Only retry if specific source evidence conflicts with Translate. The second
 // pass receives the masked original, never the erroneous candidate or location metadata.
 async function reviewFollowing(source: string, en: string, lang: LanguageCode): Promise<string> {
   if (lang === 'en-IN' || !followingMismatch(source, en)) return en;
+  const literal = explicitTeluguFollowing(source);
+  if (literal) return literal;
   if (!isSarvamConfigured()) return REVIEW_TRANSLATION;
   try {
     const safe = stripPhoneNumbers(maskSensitiveFinancialSecrets(source).masked);
@@ -99,7 +120,7 @@ async function reviewFollowing(source: string, en: string, lang: LanguageCode): 
 // Mixed subjects and negation require review instead of guessing.
 export function guardSafetyTranslation(source: string, translation: string): string {
   if (translation === REVIEW_TRANSLATION) return translation;
-  if (followingMismatch(source, translation)) return REVIEW_TRANSLATION;
+  if (followingMismatch(source, translation)) return explicitTeluguFollowing(source) ?? REVIEW_TRANSLATION;
   const hi = source.normalize('NFC').replace(/\u093c/g, '');
   if (!/छेड\s*[-–]?\s*छाड|छेडखानी/u.test(hi)) return guardTamilSafety(source, translation);
   const human = /मुझसे|हमसे|मेरे साथ|हमारे साथ|लडकि|लडकी|महिला|यात्री|बच्च|लोगों|बहन|राहगीर/u.test(hi);

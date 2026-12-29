@@ -67,6 +67,16 @@ function subtractDaysFromIST(daysAgo: number): string {
 
 async function run() {
   const followed = 'బస్ స్టాప్ దగ్గర ప్రజలు నన్ను వెంబడిస్తున్నారు. దయచేసి వీధి దీపాలు ఏర్పాటు చేయండి.';
+  const teReport = 'ప్రతి సాయంత్రం బస్ స్టాప్ దగ్గర ప్రజలు నన్ను వెంబడిస్తుండటం వల్ల నాకు భద్రంగా లేదనిపిస్తుంది.';
+  const teLight = ' దయచేసి అక్కడ వీధి దీపాలు ఏర్పాటు చేయండి.';
+  const teBad = 'The bus stop is occupied by thugs.';
+  const teCorrect = 'I feel unsafe because people follow me near the bus stop every evening.';
+  assert.equal(guardSafetyTranslation(teReport, teBad), teCorrect);
+  assert.equal(guardSafetyTranslation(teReport + teLight, teBad), teCorrect + ' Please install streetlights there.');
+  assert.equal(guardSafetyTranslation(teReport.replace('ప్రతి సాయంత్రం', 'ప్రతి ఉదయం'), teBad), teCorrect.replace('evening', 'morning'));
+  assert.equal(guardSafetyTranslation(teReport.replace('ప్రతి సాయంత్రం ', ''), teBad), teCorrect.replace(' every evening', ''));
+  assert.match(guardSafetyTranslation(teReport + ' పోలీసులను పిలవండి.', teBad), /^Translation uncertain/);
+  assert.match(guardSafetyTranslation(teReport.replace('వల్ల', 'లేదు'), teBad), /^Translation uncertain/);
   const faithful = 'People are following me near the bus stop. Please install streetlights.';
   assert.equal(guardSafetyTranslation(followed, faithful), faithful);
   for (const bad of ['The bus stop is occupied by thugs.', 'People follow me to the bus stop. Please install lights.',
