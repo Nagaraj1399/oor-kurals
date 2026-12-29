@@ -66,6 +66,15 @@ function subtractDaysFromIST(daysAgo: number): string {
 }
 
 async function run() {
+  const followed = 'బస్ స్టాప్ దగ్గర ప్రజలు నన్ను వెంబడిస్తున్నారు. దయచేసి వీధి దీపాలు ఏర్పాటు చేయండి.';
+  const faithful = 'People are following me near the bus stop. Please install streetlights.';
+  assert.equal(guardSafetyTranslation(followed, faithful), faithful);
+  for (const bad of ['The bus stop is occupied by thugs.', 'People follow me to the bus stop. Please install lights.',
+    'People follow me near the bus stop.', 'Criminals follow me near the bus stop. Please install lights.']) {
+    assert.match(guardSafetyTranslation(followed, bad), /^Translation uncertain/);
+  }
+  const ordinary = 'The bus stops here.';
+  assert.equal(guardSafetyTranslation('यहाँ बस रुकती है।', ordinary), ordinary);
   const hindi = 'यहाँ रात में बार-बार छेड़छाड़ होती है। पुलिस की गश्त बढ़ाइए।';
   const broken = 'It is very often tampered with in the night. Increase police patrolling.';
   const repaired = 'The speaker reports repeated harassment here at night. Please increase police patrols.';
@@ -96,6 +105,7 @@ async function run() {
   const originalKey = process.env.SARVAM_API_KEY;
 
   // Scenario controls for mocked Sarvam endpoints
+  let reviewedEnglish = faithful;
   const mockState = {
     sttTranscript: 'எங்க தெருவுல ஆறு நாளா தண்ணி வரல.',
     sttLang: 'ta-IN',
@@ -185,6 +195,9 @@ async function run() {
         response_format?: { json_schema?: { name?: string } };
       };
       const schemaName = body.response_format?.json_schema?.name;
+      if (schemaName === 'safety_translation_review') {
+        return jsonResp({ choices: [{ message: { content: JSON.stringify({ english: reviewedEnglish }) } }] });
+      }
       if (schemaName === 'speech_understanding') {
         return jsonResp({
           choices: [
@@ -866,6 +879,18 @@ async function run() {
     const triageJson = await triageRes.json();
     assert.equal(triageJson.suggestedPath, 'unsafe_place');
     assert.equal(triageJson.dangerToLife, false);
+    const previewFollowing = async () => {
+      const preview = await fetch(`${base}/api/unsafe/understand`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefilledTranscript: followed, languageCode: 'te-IN',
+          prefilledEnglish: 'The bus stop is occupied by thugs. Please install lights.' }),
+      });
+      assert.equal(preview.status, 200);
+      return (await preview.json()).englishText;
+    };
+    assert.equal(await previewFollowing(), faithful);
+    reviewedEnglish = 'People are following us near the bus stop. Please install lights.';
+    assert.match(await previewFollowing(), /^Translation uncertain/);
     console.log('PASS 9: Home voice triage suggests path via Prism for explicit user confirmation');
 
     // 10. PATH 2 (AN UNSAFE PLACE): Strict Privacy Rule + 3-person letter threshold + phone stripping + owner removal
