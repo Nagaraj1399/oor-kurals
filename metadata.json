@@ -1,0 +1,10 @@
+{
+  "name": "Oor Kural",
+  "description": "Voice of the street — neighbours speak a civic problem in their own languages and write one shared petition in the state's language.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,454 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #EEF1EC;
+  --bg-paper: #FFFEFA;
+  --ink-primary: #1D3A36;
+  --ink-secondary: #49635B;
+  --accent-marigold: #F2B632;
+  --accent-danger: #B83232;
+  --border-subtle: #D5DED6;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-page);
+    color: var(--ink-primary);
+    font-family:
+      'Anek Latin',
+      'Anek Tamil',
+      'Anek Devanagari',
+      'Anek Telugu',
+      'Anek Malayalam',
+      'Anek Kannada',
+      'Anek Bangla',
+      'Anek Gujarati',
+      'Anek Gurmukhi',
+      'Anek Odia',
+      'Noto Nastaliq Urdu',
+      'Noto Sans Ol Chiki',
+      'Noto Sans Meetei Mayek',
+      system-ui,
+      -apple-system,
+      sans-serif;
+    font-size: 16px;
+    line-height: 1.58;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-page);
+    color: var(--ink-primary);
+    overflow-x: clip;
+  }
+
+  /* Generous vertical breathing room for Urdu Nastaliq and tall Indic scripts */
+  [dir="rtl"],
+  [lang="ur"],
+  [lang="ur-IN"],
+  [lang="ks"],
+  [lang="sd"] {
+    line-height: 2.15;
+  }
+
+  [lang="ta"],
+  [lang="ta-IN"],
+  [lang="ml"],
+  [lang="ml-IN"],
+  [lang="hi"],
+  [lang="hi-IN"],
+  [lang="te"],
+  [lang="te-IN"] {
+    line-height: 1.65;
+  }
+
+  /* Visible focus indicators on light surfaces */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 3px solid #1D3A36;
+    outline-offset: 2px;
+  }
+
+  /* High-contrast marigold focus indicators on dark #1D3A36 surfaces */
+  .focus-on-dark:focus-visible {
+    outline: 3px solid #F2B632;
+    outline-offset: 2px;
+  }
+}
+
+/* Script-specific font families (preserving all 23 Indian scripts without clipping) */
+.font-script-en {
+  font-family: 'Anek Latin', system-ui, sans-serif;
+}
+.font-script-ta {
+  font-family: 'Anek Tamil', 'Anek Latin', sans-serif;
+  line-height: 1.65;
+}
+.font-script-hi,
+.font-script-mr {
+  font-family: 'Anek Devanagari', 'Anek Latin', sans-serif;
+  line-height: 1.65;
+}
+.font-script-te {
+  font-family: 'Anek Telugu', 'Anek Latin', sans-serif;
+  line-height: 1.68;
+}
+.font-script-ml {
+  font-family: 'Anek Malayalam', 'Anek Latin', sans-serif;
+  line-height: 1.72;
+}
+.font-script-kn {
+  font-family: 'Anek Kannada', 'Anek Latin', sans-serif;
+  line-height: 1.68;
+}
+.font-script-bn {
+  font-family: 'Anek Bangla', 'Anek Latin', sans-serif;
+  line-height: 1.68;
+}
+.font-script-gu {
+  font-family: 'Anek Gujarati', 'Anek Latin', sans-serif;
+  line-height: 1.65;
+}
+.font-script-pa {
+  font-family: 'Anek Gurmukhi', 'Anek Latin', sans-serif;
+  line-height: 1.65;
+}
+.font-script-od {
+  font-family: 'Anek Odia', 'Anek Latin', sans-serif;
+  line-height: 1.7;
+}
+.font-script-ur {
+  font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif;
+  line-height: 2.2;
+}
+.font-script-ar {
+  font-family: 'Noto Naskh Arabic', 'Noto Nastaliq Urdu', serif;
+  line-height: 2.05;
+}
+.font-script-sat {
+  font-family: 'Noto Sans Ol Chiki', 'Anek Latin', sans-serif;
+}
+.font-script-mni {
+  font-family: 'Noto Sans Meetei Mayek', 'Anek Bangla', sans-serif;
+}
+
+.paper-card {
+  background-color: #FFFEFA;
+  border: 1px solid #D5DED6;
+  box-shadow: 0 2px 10px rgba(29, 58, 54, 0.06);
+}
+
+.hero-forest-gradient {
+  background: linear-gradient(180deg, #102B27 0%, #1D3A36 100%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   HOME HERO: Dusk windows lighting 80ms apart once + sample speech cycle
+   ========================================================================== */
+@keyframes duskWindowLight {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.dusk-window-lit {
+  opacity: 0;
+  animation: duskWindowLight 280ms ease-out forwards;
+  animation-delay: calc(var(--win-idx, 0) * 80ms + 120ms);
+}
+
+@keyframes voiceTrailDraw {
+  0% {
+    stroke-dashoffset: 260;
+    opacity: 0.25;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.92;
+  }
+}
+
+.hero-voice-trail {
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+  animation: voiceTrailDraw 700ms ease-out forwards;
+  animation-delay: calc(var(--trail-idx, 0) * 110ms + 240ms);
+}
+
+@keyframes sampleBubbleIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sample-speech-fade {
+  animation: sampleBubbleIn 420ms ease-out forwards;
+}
+
+/* ==========================================================================
+   RECORDING: 2 translucent expanding rings (1600ms) + 7 CSS bars + word reveal
+   ========================================================================== */
+@keyframes recordRingExpand {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.rec-ring-1 {
+  animation: recordRingExpand 1600ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.rec-ring-2 {
+  animation: recordRingExpand 1600ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: 800ms;
+}
+
+@keyframes recBarPulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.rec-eq-bar {
+  transform-origin: bottom center;
+  animation: recBarPulse 720ms ease-in-out infinite;
+  animation-delay: calc(var(--bar-idx, 0) * 95ms);
+}
+
+@keyframes wordRevealIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.word-reveal {
+  display: inline-block;
+  opacity: 0;
+  animation: wordRevealIn 260ms ease-out forwards;
+  animation-delay: calc(var(--word-idx, 0) * 55ms);
+}
+
+/* ==========================================================================
+   STREET PAGE: Included voice merge lines (600ms) -> 16px rise (350ms) -> lines
+   ========================================================================== */
+@keyframes mergeLineDraw {
+  0% {
+    stroke-dashoffset: 320;
+    opacity: 0.35;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.petition-merge-line {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 320;
+  animation: mergeLineDraw 600ms cubic-bezier(0.25, 0.9, 0.35, 1) forwards;
+  animation-delay: calc(var(--line-idx, 0) * 55ms);
+}
+
+@keyframes petitionSheetRise {
+  0% {
+    opacity: 0.88;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.petition-sheet-rise {
+  animation: petitionSheetRise 350ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: 540ms;
+  transform: translateY(16px);
+}
+
+@keyframes petitionLineWrite {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.petition-line-write {
+  opacity: 0;
+  animation: petitionLineWrite 300ms ease-out forwards;
+  animation-delay: calc(860ms + var(--p-line-idx, 0) * 130ms);
+}
+
+/* Voice cards staggered 80ms apart */
+@keyframes voiceCardEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.voice-card-enter {
+  opacity: 0;
+  animation: voiceCardEnter 320ms ease-out forwards;
+  animation-delay: calc(var(--card-idx, 0) * 80ms);
+}
+
+/* Approval 64px SVG ring: 400ms transition */
+.approval-ring-progress {
+  transition: stroke-dashoffset 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==========================================================================
+   Reduced motion: complete all animations immediately with zero motion
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .dusk-window-lit,
+  .sample-speech-fade,
+  .word-reveal,
+  .petition-sheet-rise,
+  .petition-line-write,
+  .voice-card-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .petition-merge-line,
+  .hero-voice-trail {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+
+  .rec-ring-1,
+  .rec-ring-2 {
+    animation: none !important;
+    opacity: 0.25 !important;
+    transform: scale(1.12) !important;
+  }
+
+  .rec-eq-bar {
+    animation: none !important;
+    transform: scaleY(0.65) !important;
+  }
+
+  .approval-ring-progress {
+    transition: none !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  #petition-paper {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  #petition-enclosures {
+    page-break-before: always;
+    break-before: page;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .petition-sheet-rise,
+  .petition-line-write {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Keep spoken-language labels legible on narrow phone screens. */
+@media screen and (max-width: 480px) {
+  .no-print.inline-flex.flex-col,
+  .no-print.inline-flex.flex-col > button {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [role="dialog"] h2.truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    overflow: visible;
+  }
+  :is(.hero-forest-gradient > .grid-cols-3, section > .space-y-4 > .grid-cols-3.gap-3) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  :is(.hero-forest-gradient > .grid-cols-3, section > .space-y-4 > .grid-cols-3.gap-3) > div {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    text-align: start;
+    padding: 0.625rem 1rem;
+  }
+  :is(.hero-forest-gradient > .grid-cols-3, section > .space-y-4 > .grid-cols-3.gap-3) > div > p:last-child {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  label[for^="fraud-field-"] {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+    overflow-wrap: anywhere;
+  }
+  main a[href="https://cybercrime.gov.in"] {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
