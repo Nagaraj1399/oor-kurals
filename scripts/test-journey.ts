@@ -4,9 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../server.ts';
+import { guardSafetyTranslation, guardTamilSafety } from '../server/unifiedRoutes.ts';
 import { configureStoreDirForTest, reloadStreetStoreFromDisk } from '../server/store.ts';
 import {
   buildAllowedNumbersSet,
+  buildUnsafePlaceFallbackEn,
   getTodayDateStringIST,
   isRtlLanguage,
   isTtsSupported,
@@ -64,6 +66,29 @@ function subtractDaysFromIST(daysAgo: number): string {
 }
 
 async function run() {
+  const hindi = 'यहाँ रात में बार-बार छेड़छाड़ होती है। पुलिस की गश्त बढ़ाइए।';
+  const broken = 'It is very often tampered with in the night. Increase police patrolling.';
+  const repaired = 'The speaker reports repeated harassment here at night. Please increase police patrols.';
+  assert.equal(guardSafetyTranslation(hindi, broken), repaired);
+  assert.equal(guardSafetyTranslation(hindi.normalize('NFD'), repaired), repaired);
+  const meter = 'The meter was tampered with.';
+  assert.equal(guardSafetyTranslation('मीटर से छेड़छाड़ हुई।', meter), meter);
+  for (const statement of ['मीटर से छेड़छाड़ हुई।', 'महिला और कैमरे से छेड़छाड़ हुई।',
+    'यहाँ छेड़छाड़ नहीं हुई।', 'छेड़छाड़ हुई।']) {
+    assert.match(guardSafetyTranslation(statement, 'Someone was harassed.'), /^Translation uncertain/);
+  }
+  const tamil = 'நான் இங்கு பாதுகாப்பாக உணரவில்லை.';
+  assert.equal(guardTamilSafety(tamil, 'I feel safe here.'), 'I do not feel safe here.');
+  assert.equal(guardTamilSafety(tamil, 'I feel unsafe here.'), 'I feel unsafe here.');
+  assert.match(guardTamilSafety(tamil, 'It is safe.'), /^Translation uncertain/);
+  const safetyDraft = buildUnsafePlaceFallbackEn({
+    placeName: 'Sample Bus Stop', townName: 'Sample Town', stateNameEn: 'Tamil Nadu',
+    peopleCount: 3, languageCount: 2, requestedMeasures: { lighting: true, patrols: false, cameras: false },
+  });
+  assert.match(safetyDraft, /3 confirmed reports in 2 different languages/);
+  assert.match(safetyDraft, /street lighting/);
+  assert.doesNotMatch(safetyDraft, /harass|3 local residents|cameras|patrols/i);
+  console.log('Safety translation and evidence-only letter checks passed.');
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oor-kural-test-'));
   configureStoreDirForTest(tempDir);
 

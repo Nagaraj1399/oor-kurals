@@ -1116,10 +1116,7 @@ export function buildUnsafePlaceFallbackEn(params: {
     cameras: boolean;
   };
 }): string {
-  const peoplePart =
-    params.peopleCount === 1
-      ? '1 local resident'
-      : `${params.peopleCount} local residents`;
+  const peoplePart = params.peopleCount === 1 ? '1 confirmed report' : params.peopleCount + ' confirmed reports';
   const langPart =
     params.languageCount === 1
       ? '1 language'
@@ -1136,8 +1133,7 @@ export function buildUnsafePlaceFallbackEn(params: {
       : 'The residents request immediate preventive safety measures and inspection at this location.';
 
   return [
-    `We, ${peoplePart} speaking ${langPart}, write jointly to report ongoing safety concerns at ${params.placeName}, ${params.townName}, ${params.stateNameEn}.`,
-    `People passing through this area have reported feeling unsafe due to recurring harassment and unsafe conditions.`,
+    `This joint request is based on ${peoplePart} in ${langPart} about safety at ${params.placeName}, ${params.townName}, ${params.stateNameEn}.`,
     askSentence,
     `We kindly request your office to inspect ${params.placeName} and take prompt preventive action so everyone can travel safely.`,
   ].join(' ');

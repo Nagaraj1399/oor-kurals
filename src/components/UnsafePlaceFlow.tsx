@@ -1,3 +1,4 @@
+import { stopAllAppSpeech } from '../lib/speechContext.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -89,6 +90,7 @@ export function UnsafePlaceFlow({
 
   // New unsafe place flow state (when placeId is null)
   const [recentPlaces, setRecentPlaces] = useState<UnsafePlaceSummary[]>([]);
+  const [exampleCount, setExampleCount] = useState(1);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [stateCode, setStateCode] = useState<StateCode | null>(null);
   const [petitionLanguageCode, setPetitionLanguageCode] = useState<LanguageCode>('en-IN');
@@ -847,6 +849,40 @@ export function UnsafePlaceFlow({
           ephemeral
         />
       </div>
+
+      {step === 1 && !carriedVoice && (
+        <details className="rounded-2xl border border-[#BDCDC1] bg-[#FFFEFA] no-print"
+          onToggle={e => { if (!e.currentTarget.open) { stopAllAppSpeech(); setExampleCount(1); } }}>
+          <summary className="cursor-pointer px-5 py-4 font-bold text-[#1D3A36] min-h-[52px]">
+            {strings.tryExample} · {strings.exampleStop}
+          </summary>
+          <div className="px-5 pb-5 space-y-4">
+            <p className="text-sm font-bold text-[#775016]">{strings.exampleNote}</p>
+            <div className="flex gap-2" aria-hidden="true">
+              {[1,2,3].map(i => <span key={i} className={'h-2 rounded-full flex-1 ' +
+                (i <= exampleCount ? 'bg-[#1D3A36]' : 'bg-[#D5DED6]')} />)}
+            </div>
+            <div aria-live="polite" className="space-y-2">
+              <h3 className="text-xl font-bold">{formatTemplate(strings.exampleCount,{n:exampleCount})}</h3>
+              {exampleCount < 3 ? <p>{formatTemplate(strings.unsafeWaitingThresholdTitle,{min:3})}</p> :
+                <div className="border-l-4 border-[#F2B632] pl-4">
+                  <h4 className="font-bold">{strings.unsafeLetterReadyHeading}</h4>
+                  <p>{strings.exampleJoint}</p>
+                </div>}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" className="px-4 py-3 min-h-[48px] bg-[#1D3A36] text-white font-bold rounded-xl"
+                onClick={() => { stopAllAppSpeech(); setExampleCount(n => n === 3 ? 1 : n + 1); }}>
+                {exampleCount === 3 ? strings.exampleRestart : strings.exampleNext}
+              </button>
+              <ListenButton sourceId={'unsafe-example-' + exampleCount} languageCode={uiLang}
+                sourceLanguageCode={uiLang} strings={strings} variant="marigold" ephemeral
+                text={[strings.exampleNote, strings.exampleStop, formatTemplate(strings.exampleCount,{n:exampleCount}),
+                  exampleCount === 3 ? strings.exampleJoint : formatTemplate(strings.unsafeWaitingThresholdTitle,{min:3})].join(' ')} />
+            </div>
+          </div>
+        </details>
+      )}
 
       {/* Step indicator */}
       <div className="grid grid-cols-3 gap-2 text-sm font-semibold">

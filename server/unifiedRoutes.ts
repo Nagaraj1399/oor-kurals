@@ -54,17 +54,50 @@ import {
   verifyOwnerSecret,
 } from './store.ts';
 
+const REVIEW_TRANSLATION = 'Translation uncertain. Please check the original wording and speak again if needed.';
+
+// Distinguish an allegation about a person from tampering with an object.
+// Mixed subjects and negation require review instead of guessing.
+export function guardSafetyTranslation(source: string, translation: string): string {
+  if (translation === REVIEW_TRANSLATION) return translation;
+  const hi = source.normalize('NFC').replace(/\u093c/g, '');
+  if (!/छेड\s*[-–]?\s*छाड|छेडखानी/u.test(hi)) return guardTamilSafety(source, translation);
+  const human = /मुझसे|हमसे|मेरे साथ|हमारे साथ|लडकि|लडकी|महिला|यात्री|बच्च|लोगों|बहन|राहगीर/u.test(hi);
+  const thing = /मीटर|ताला|ताले|कैम|मशीन|खात|दस्तावेज|फोन|तार|बिजली|गाडी|सबूत|रिकॉर्ड|डेटा|लॉक|पैनल|उपकरण|मोबाइल|बैंक/u.test(hi);
+  const harassment = /\bharass(?:ed|ing|ment|es)?\b|\bmolest(?:ed|ation|ing)?\b/i.test(translation);
+  const tampering = /\btamper(?:ed|ing|s)?\b|\btinker(?:ed|ing)?\b/i.test(translation);
+  if (/नही|मत\s|न हुई|न हो|कभी न/u.test(hi) || (human && thing)) return REVIEW_TRANSLATION;
+  if (thing) return tampering && !harassment ? translation : REVIEW_TRANSLATION;
+  const clear = /^(?:यहां|यहाँ|यहाँ पर|इस बस स्टॉप पर)?\s*(?:रात (?:को|में))?\s*(?:बार[\s-]*बार\s*)?(?:छेड\s*[-–]?\s*छाड|छेडखानी)\s+(?:होती है|हुई है|हुई)$/u;
+  const [first, ...rest] = hi.trim().split(/[।.!]\s*/).filter(Boolean);
+  if (first && clear.test(first) && rest.every(line => /^(?:पुलिस की )?गश्त बढाइए$/u.test(line))
+      && (/स्टॉप|रात/u.test(first) || rest.length > 0)) {
+    const when = /रात/.test(first) ? ' at night' : '';
+    const often = /बार[\s-]*बार/.test(first) ? 'repeated ' : '';
+    return 'The speaker reports ' + often + 'harassment here' + when + '.' +
+      (rest.length ? ' Please increase police patrols.' : '');
+  }
+  if (human && harassment && !tampering) return translation;
+  if (human && !harassment && tampering && /^(?:I|We) (?:am|are|was|were) (?:being )?tampered with\b/i.test(translation)) {
+    return translation.replace(/\btampered with\b/i, 'harassed');
+  }
+  return REVIEW_TRANSLATION;
+}
+
 // Correct only an explicit first-person negation. "safe" inside "unsafe" is not a match.
 export function guardTamilSafety(source: string, translation: string): string {
+  if (translation === REVIEW_TRANSLATION) return translation;
   const tamil = source.normalize('NFC');
   if (!/(?:பாதுகாப்பா(?:க|கவும்|ய்|னதாக)?\s*(?:நான்\s*)?(?:உணர\s*(?:வில்லை|ல|லை|முடியவில்லை)|உணர்வதில்லை|இல்லை|இல்ல|இல்லே)|பாதுகாப்பில்லை|பாதுகாப்பு\s*இல்லை)/u.test(tamil)) return translation;
+  if (/\b(?:not unsafe|isn't unsafe|never unsafe)\b/i.test(translation) ||
+      /பகல்|பகலில்/u.test(tamil) && /இரவ|ராத்திரி/u.test(tamil)) return REVIEW_TRANSLATION;
   if (/\b(?:unsafe|insecure|unprotected|not\s+(?:feel\s+)?(?:safe|secure)|don['’]t feel safe|no longer feel safe)\b/i.test(translation)) return translation;
   const positive = /\b(I|we)\s+(?:feel|felt|am|are)\s+(?:(?:very|so|most|the|really|quite|completely|perfectly)\s+)*(?:safe(?:st|r)?|secure)\b/i;
   const repaired = translation.replace(positive, (_, who: string) =>
     who.toLowerCase() === 'we' ? 'We do not feel safe' : 'I do not feel safe');
   if (repaired !== translation) return repaired;
   // An unrecognised construction must not assert safety. Preserve the original for review.
-  return 'The speaker reports feeling unsafe. Please check the original wording. ' + source;
+  return REVIEW_TRANSLATION;
 }
 
 // Source-only numeric evidence. Never pool currency, clock or duration evidence with
@@ -154,7 +187,7 @@ export function reconcileFraud(source: string, target: FraudFactKey | null, prev
 }
 
 function checkedEnglish(source: string, en: string): string {
-  const corrected = guardTamilSafety(source, en);
+  const corrected = guardSafetyTranslation(source, en);
   if (corrected !== en || en === source) return corrected;
   const original = sourceNumbers(source);
   const translatedTime = sourceTime(en);
@@ -181,23 +214,6 @@ export interface UnifiedRoutesDeps {
 }
 
 const VALID_PATHS = new Set<ComplaintPath>(['street', 'unsafe_place', 'cyber_fraud', 'unclear']);
-
-function containsUnrequestedMeasure(
-  draftEn: string,
-  measures: { lighting: boolean; patrols: boolean; cameras: boolean }
-): boolean {
-  const lower = draftEn.toLowerCase();
-  if (!measures.lighting && /\b(street\s*light|lighting|lamp\s*post|flood\s*light|lights?)\b/.test(lower)) {
-    return true;
-  }
-  if (!measures.patrols && /\b(patrol|patrolling|beat\s+constable|police\s+round)\b/.test(lower)) {
-    return true;
-  }
-  if (!measures.cameras && /\b(cctv|camera|cameras|surveillance\s+camera)\b/.test(lower)) {
-    return true;
-  }
-  return false;
-}
 
 async function buildPolicePetitionHeaders(targetLang: LanguageCode): Promise<PetitionHeaders> {
   const fallback: PetitionHeaders = {
@@ -283,81 +299,15 @@ async function generateUnsafePlacePetition(
     })
   );
 
-  let chosenEn = fallbackEn;
-  let usedFallbackTemplate = true;
-
-  if (isSarvamConfigured()) {
-    const allowedMeasures: string[] = [];
-    if (stats.requestedMeasures.lighting) allowedMeasures.push('street lighting');
-    if (stats.requestedMeasures.patrols) allowedMeasures.push('police patrols');
-    if (stats.requestedMeasures.cameras) allowedMeasures.push('CCTV cameras');
-
-    const forbiddenMeasures: string[] = [];
-    if (!stats.requestedMeasures.lighting) forbiddenMeasures.push('street lighting / lamps');
-    if (!stats.requestedMeasures.patrols) forbiddenMeasures.push('police patrols');
-    if (!stats.requestedMeasures.cameras) forbiddenMeasures.push('CCTV / cameras');
-
-    // Feed generalized bullet notes (already phone-stripped) to 105B, instructing it to generalize strictly
-    const anonymizedNotes = record.voices.map((v, idx) => `Report ${idx + 1}: ${stripPhoneNumbers(v.englishText)}`);
-
-    const schema = {
-      type: 'object',
-      additionalProperties: false,
-      required: ['body_en'],
-      properties: {
-        body_en: { type: 'string' },
-      },
-    };
-
-    const userPrompt = [
-      `Write ONE formal, anonymized joint safety petition body (100-170 words) addressed to ${NEUTRAL_POLICE_EN}.`,
-      `Place: ${record.placeName}, ${record.townName}, ${stateInfo.nameEn}.`,
-      `Exact verified counts: ${stats.peopleCount} people speaking ${stats.languageCount} languages.`,
-      `Measures requested by speakers: ${allowedMeasures.length > 0 ? allowedMeasures.join(', ') : 'general safety inspection only'}.`,
-      `Measures NOT requested (DO NOT mention or ask for these): ${forbiddenMeasures.length > 0 ? forbiddenMeasures.join(', ') : 'none'}.`,
-      'STRICT PRIVACY & GENERALISATION RULES:',
-      '1. Generalize the safety concerns into a single calm collective statement. NEVER quote any individual speaker.',
-      '2. NEVER include any person name, gender, phone number, house number, shop name, vehicle number, or any detail that identifies a speaker or an accused person.',
-      '3. NEVER invent statistics, dates, times, or numbers beyond the verified people/language counts.',
-      '4. Do NOT add headers like To/From/Subject — return only the petition body paragraphs in body_en.',
-      '',
-      'Internal anonymized inputs (do not quote directly):',
-      ...anonymizedNotes,
-    ].join('\n');
-
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const res = await sarvamChatJson<{ body_en: string }>(
-          [
-            {
-              role: 'system',
-              content:
-                'You write anonymized joint public safety petitions for Indian communities. Never quote speakers, never include names, gender, phone numbers, or identifying details, and only request lighting, patrols, or cameras if explicitly listed as requested.',
-            },
-            { role: 'user', content: userPrompt },
-          ],
-          'unsafe_place_petition',
-          schema
-        );
-
-        const cleaned = stripPhoneNumbers((res.body_en ?? '').trim());
-        const noUnrequested = !containsUnrequestedMeasure(cleaned, stats.requestedMeasures);
-        if (cleaned.length >= 60 && cleaned.length <= 1800 && noUnrequested) {
-          chosenEn = cleaned;
-          usedFallbackTemplate = false;
-          break;
-        }
-      } catch {
-        // Retry once then fall back safely
-      }
-    }
-  }
-
+  // Only the location, aggregate counts and requested measures belong
+  // in a public draft. Never send private narratives for free-form drafting.
+  const chosenEn = fallbackEn;
+  const usedFallbackTemplate = true;
   let bodyLocal = chosenEn;
   if (isSarvamConfigured() && targetLang !== 'en-IN') {
     try {
       const translated = await sarvamTranslate(chosenEn, 'en-IN', targetLang);
-      bodyLocal = stripPhoneNumbers(translated || chosenEn);
+      bodyLocal = translated && allNumbersSurvivedTranslation(chosenEn, translated) ? stripPhoneNumbers(translated) : chosenEn;
     } catch {
       bodyLocal = chosenEn;
     }
@@ -532,7 +482,7 @@ export function registerUnifiedRoutes(app: Express, deps: UnifiedRoutesDeps): vo
             : stripPhoneNumbers(await sarvamTranslateFaithfulToEnglish(transcript, detectedLang));
       }
 
-      englishText = guardTamilSafety(transcript, englishText);
+      englishText = guardSafetyTranslation(transcript, englishText);
       const unsafePrismState =
         detectedLang !== 'en-IN' && transcript && transcript !== englishText
           ? `Original speaker text (${detectedLang}): ${transcript}\nEnglish translation: ${englishText}`
@@ -654,7 +604,7 @@ export function registerUnifiedRoutes(app: Express, deps: UnifiedRoutesDeps): vo
       const townName = sanitizeShortText(body.townName, 80);
       const voiceLang = sanitizeShortText(body.languageCode, 16);
       const transcript = stripPhoneNumbers(sanitizeShortText(body.transcript, 1200));
-      const englishText = guardTamilSafety(transcript, stripPhoneNumbers(sanitizeShortText(body.englishText, 1200)));
+      const englishText = guardSafetyTranslation(transcript, stripPhoneNumbers(sanitizeShortText(body.englishText, 1200)));
 
       if (!isValidStateCode(stateCode) || !placeName || !townName) {
         sendError(res, 400, {
@@ -744,7 +694,7 @@ export function registerUnifiedRoutes(app: Express, deps: UnifiedRoutesDeps): vo
       const body = req.body as Record<string, unknown>;
       const voiceLang = sanitizeShortText(body.languageCode, 16);
       const transcript = stripPhoneNumbers(sanitizeShortText(body.transcript, 1200));
-      const englishText = guardTamilSafety(transcript, stripPhoneNumbers(sanitizeShortText(body.englishText, 1200)));
+      const englishText = guardSafetyTranslation(transcript, stripPhoneNumbers(sanitizeShortText(body.englishText, 1200)));
 
       if (!isValidLanguageCode(voiceLang) || !transcript || !englishText) {
         sendError(res, 400, {

@@ -73,6 +73,7 @@ export function FraudFlow({
   const revision = useRef(0);
   const invalidateDraft = () => {
     ++revision.current;
+    setConfirmed(false);
     stopAllAppSpeech();
     setComplaintResult(null);
     setGeneratingComplaint(false);
@@ -219,10 +220,7 @@ export function FraudFlow({
 
   const handleEditFact = (key: FraudFactKey, rawValue: string) => {
     invalidateDraft();
-    if (key === 'amount' || key === 'time') {
-      setConfirmed(false);
-      setCorrecting(null);
-    }
+    setCorrecting(null);
     setDroppedNumberFields(prev => prev.filter(k => k !== key));
     const { masked, didMask } = maskSensitiveFinancialSecrets(rawValue);
     if (didMask) setSensitiveMasked(true);
@@ -287,10 +285,10 @@ export function FraudFlow({
 
   const hasAnyFact = FRAUD_FACT_KEYS.some((k) => Boolean(facts[k] && facts[k]!.trim()));
   const needsReview = hasAnyFact;
-  const reviewFields = ['amount', 'time'] as const;
+  const reviewFields = FRAUD_FACT_KEYS.filter(k => k === 'amount' || k === 'time' || Boolean(facts[k]?.trim()));
   const reviewLanguage = activeSpokenLang === 'ta-IN' ? activeSpokenLang : uiLang;
   const readLabels = reviewLanguage === 'ta-IN' ? UI_STRINGS_TA : strings;
-  const reviewValue = (k: 'amount' | 'time', lang = uiLang) => {
+  const reviewValue = (k: FraudFactKey, lang = uiLang) => {
     let value = facts[k]?.trim() || (lang === 'ta-IN' ? UI_STRINGS_TA : strings).fraudNotSaidYet;
     if (lang === 'ta-IN') {
       value = value.replace(/^(\d+) minutes? ago$/i, '$1 நிமிடங்களுக்கு முன்பு')
@@ -390,6 +388,33 @@ export function FraudFlow({
           <p>{strings.fraudNoRecoveryPromise}</p>
         </div>
       </section>
+
+      {!carriedVoice && !hasAnyFact && !extractBusy && !hasSpokenOnce && !dangerToLife && (
+        <details className="rounded-2xl border border-[#BDCDC1] bg-[#FFFEFA] no-print"
+          onToggle={e => { if (!e.currentTarget.open) stopAllAppSpeech(); }}>
+          <summary className="cursor-pointer px-5 py-4 font-bold text-[#1D3A36] min-h-[52px]">
+            {strings.tryExample} · {strings.fraudScript1930Heading}
+          </summary>
+          <div className="px-5 pb-5 space-y-4">
+            <p className="text-sm font-bold text-[#775016]">{strings.exampleNote}</p>
+            <p className="text-lg">{strings.exampleCall}</p>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[[strings.fraudField_amount,'₹15,000'],[strings.fraudField_time,strings.exampleTime],
+                [strings.fraudField_transaction_id,strings.fraudNotSaidYet]].map(([label,value]) =>
+                <div key={label} className="p-3 bg-[#EEF1EC] rounded-xl">
+                  <dt className="text-sm">{label}</dt><dd className="text-lg font-bold">{value}</dd>
+                </div>)}
+            </dl>
+            <div className="border-l-4 border-[#F2B632] pl-4">
+              <h3 className="font-bold">{strings.fraudScript1930Heading}</h3>
+              <p>{strings.exampleScript}</p>
+            </div>
+            <ListenButton sourceId="fraud-example" text={[strings.exampleNote, strings.fraudScript1930Heading,
+              strings.exampleScript].join(' ')} languageCode={uiLang} sourceLanguageCode={uiLang}
+              strings={strings} variant="marigold" ephemeral />
+          </div>
+        </details>
+      )}
 
       {/* OTP / PIN / CVV / password / card masking warning */}
       {sensitiveMasked && (
@@ -587,6 +612,7 @@ export function FraudFlow({
                   <textarea
                     id={`fraud-field-${key}`}
                     rows={3}
+                    disabled={extractBusy}
                     value={val}
                     onChange={(e) => handleEditFact(key, e.target.value)}
                     placeholder={strings.fraudNotSaidYet}
@@ -596,6 +622,7 @@ export function FraudFlow({
                   <input
                     id={`fraud-field-${key}`}
                     type="text"
+                    disabled={extractBusy}
                     value={val}
                     onChange={(e) => handleEditFact(key, e.target.value)}
                     placeholder={strings.fraudNotSaidYet}
@@ -609,6 +636,7 @@ export function FraudFlow({
 
         {needsReview && (
           <div className="rounded-2xl border-2 border-[#1D3A36] bg-[#FFFEFA] p-4 space-y-3">
+            <p className="text-base font-semibold text-[#1D3A36]">{strings.reviewAgain}</p>
             <ListenButton sourceId="fraud-review" text={reviewText} languageCode={reviewLanguage}
               sourceLanguageCode={reviewLanguage} strings={strings} variant="marigold" ephemeral />
             {reviewFields.map(k => (
@@ -617,7 +645,7 @@ export function FraudFlow({
                   <p className="text-sm text-[#49635B]">{fieldLabel(k)}</p>
                   <strong className="text-lg" dir="auto">{reviewValue(k)}</strong>
                 </div>
-                {hasSpokenOnce && (
+                {hasSpokenOnce && (k === 'amount' || k === 'time') && (
                   <button type="button" disabled={extractBusy || generatingComplaint}
                     aria-label={strings.speakAgain + ' — ' + fieldLabel(k)}
                     className="min-h-[48px] px-3 rounded-xl border border-[#49635B] font-semibold"
